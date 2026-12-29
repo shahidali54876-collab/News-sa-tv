@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>मेरा ऑफलाइन न्यूज़, मूवी, कार्टून & YouTube ऐप</title>
+  <style>
+    :root {
+      --bg: #0d1015;
+      --card: #171b22;
+      --accent: #ef4444;
+      --text: #f9fafb;
+      --muted: #9ca3af;
+      --ok: #16a34a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      background: linear-gradient(90deg, #7f1d1d, var(--accent));
+      padding: 14px 16px;
+      text-align: center;
+    }
+    header h1 { margin: 0; font-size: 20px; }
+    #netStatus { font-size: 12px; margin-top: 4px; opacity: 0.95; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 12px 16px;
+      background: #13171e;
+      justify-content: center;
+      align-items: center;
+    }
+    button, .btn {
+      background: #262c36;
+      color: var(--text);
+      border: none;
+      padding: 8px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    button.active, button:hover, .btn:hover { background: var(--accent); }
+    input[type="file"] { display: none; }
+
+    .yt-box {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 12px 16px;
+      background: #101318;
+      border-bottom: 1px solid #222834;
+      justify-content: center;
+    }
+    .yt-box input {
+      flex: 1 1 260px;
+      max-width: 480px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid #2f3746;
+      background: #181d26;
+      color: var(--text);
+    }
+    .yt-box button { border-radius: 8px; background: #dc2626; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 16px;
+      padding: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid #252c38;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    video, iframe {
+      width: 100%;
+      height: 195px;
+      background: #000;
+      border: 0;
+    }
+    .body {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+    .title { font-weight: 700; font-size: 15px; }
+    .meta { font-size: 12px; color: var(--muted); }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; }
+    .save { background: var(--ok); }
+    .del { background: #374151; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ऑफलाइन न्यूज़, मूवी, कार्टून & YouTube प्लेयर</h1>
+    <div id="netStatus">स्थिति जाँची जा रही है...</div>
+  </header>
+
+  <div class="yt-box">
+    <input id="ytInput" type="text" placeholder="कोई भी YouTube लिंक या Video ID यहाँ डालें..." />
+    <button id="ytAddBtn">YouTube वीडियो जोड़ें</button>
+  </div>
+
+  <div class="toolbar">
+    <button class="active" data-cat="all">सब</button>
+    <button data-cat="news">न्यूज़</button>
+    <button data-cat="local">लोकल न्यूज़</button>
+    <button data-cat="movies">मूवी</button>
+    <button data-cat="cartoons">कार्टून</button>
+    <button data-cat="youtube">YouTube</button>
+    <label class="btn" for="localFiles">+ फ़ोन/PC से वीडियो जोड़ें</label>
+    <input id="localFiles" type="file" accept="video/*" multiple />
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <script>
+    const CACHE_NAME = "offline-media-cache-v2";
+    let activeCat = "all";
+
+    // यहाँ अपने MP4/YouTube आइटम जोड़ें (कार्टून, मूवी, लोकल न्यूज़, न्यूज़)
+    const items = [
+      {
+        id: "news-1",
+        title: "नेशनल न्यूज़ बुलेटिन (MP4 सैंपल)",
+        cat: "news",
+        type: "mp4",
+        src: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"
+      },
+      {
+        id: "local-1",
+        title: "लोकल न्यूज़ रिपोर्ट (MP4 सैंपल)",
+        cat: "local",
+        type: "mp4",
+        src: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4"
+      },
+      {
+        id: "movie-1",
+        title: "पुरानी मूवी रील (MP4 सैंपल)",
+        cat: "movies",
+        type: "mp4",
+        src: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4"
+      },
+      {
+        id: "cartoon-1",
+        title: "कार्टून एपिसोड (MP4 सैंपल)",
+        cat: "cartoons",
+        type: "mp4",
+        src: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
+      },
+      {
+        id: "yt-1",
+        title: "YouTube एम्बेड उदाहरण",
+        cat: "youtube",
+        type: "youtube",
+        src: "https://www.youtube.com/embed/dQw4w9WgXcQ"
+      }
+    ];
+
+    function extractYouTubeId(input) {
+      const trimmed = input.trim();
+      if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+      const match = trimmed.match(/(?:v=|\/embed\/|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+      return match ? match[1] : null;
+    }
+
+    function updateStatus() {
+      const el = document.getElementById("netStatus");
+      el.textContent = navigator.onLine
+        ? "ऑनलाइन • YouTube चलेगा, सेव किए गए MP4 ऑफलाइन भी चलेंगे"
+        : "ऑफलाइन • केवल सेव/लोकल वीडियो चलेंगे";
+    }
+
+    async function isCached(url) {
+      if (!("caches" in window)) return false;
+      const cache = await caches.open(CACHE_NAME);
+      return Boolean(await cache.match(url));
+    }
+
+    async function saveOffline(url, btn) {
+      btn.textContent = "डाउनलोड हो रहा है...";
+      try {
+        const cache = await caches.open(CACHE_NAME);
+        await cache.add(url);
+        render();
+      } catch {
+        btn.textContent = "सेव नहीं हुआ (CORS/लिंक देखें)";
+      }
+    }
+
+    async function deleteOffline(url) {
+      const cache = await caches.open(CACHE_NAME);
+      await cache.delete(url);
+      render();
+    }
+
+    async function render() {
+      const grid = document.getElementById("grid");
+      const filtered = items.filter((i) => activeCat === "all" || i.cat === activeCat);
+      grid.innerHTML = "";
+
+      for (const item of filtered) {
+        const card = document.createElement("div");
+        card.className = "card";
+
+        if (item.type === "youtube") {
+          const iframe = document.createElement("iframe");
+          iframe.src = item.src;
+          iframe.allowFullscreen = true;
+          card.appendChild(iframe);
+        } else {
+          const video = document.createElement("video");
+          video.controls = true;
+          video.preload = "metadata";
+          video.src = item.src;
+          card.appendChild(video);
+        }
+
+        const cached = item.type === "mp4" && !item.isLocal ? await isCached(item.src) : false;
+
+        const body = document.createElement("div");
+        body.className = "body";
+        body.innerHTML = `
+          <div class="title">${item.title}</div>
+          <div class="meta">श्रेणी: ${item.cat} • ${
+            item.type === "youtube"
+              ? "ऑनलाइन YouTube"
+              : item.isLocal || cached
+              ? "ऑफलाइन तैयार"
+              : "ऑनलाइन (ऑफलाइन सेव करें)"
+          }</div>
+        `;
+
+        const actions = document.createElement("div");
+        actions.className = "actions";
+
+        if (item.type === "mp4" && !item.isLocal) {
+          const saveBtn = document.createElement("button");
+          saveBtn.className = "save";
+          saveBtn.textContent = cached ? "ऑफलाइन सेव है ✓" : "ऑफलाइन डाउनलोड करें";
+          saveBtn.onclick = () => saveOffline(item.src, saveBtn);
+          actions.appendChild(saveBtn);
+
+          if (cached) {
+            const delBtn = document.createElement("button");
+            delBtn.className = "del";
+            delBtn.textContent = "ऑफलाइन हटाएं";
+            delBtn.onclick = () => deleteOffline(item.src);
+            actions.appendChild(delBtn);
+          }
+        }
+
+        body.appendChild(actions);
+        card.appendChild(body);
+        grid.appendChild(card);
+      }
+    }
+
+    document.getElementById("ytAddBtn").onclick = () => {
+      const input = document.getElementById("ytInput");
+      const id = extractYouTubeId(input.value);
+      if (!id) {
+        alert("सही YouTube लिंक या 11 अक्षर की Video ID डालें।");
+        return;
+      }
+      items.unshift({
+        id: "yt-" + Date.now(),
+        title: "YouTube वीडियो (" + id + ")",
+        cat: "youtube",
+        type: "youtube",
+        src: "https://www.youtube.com/embed/" + id
+      });
